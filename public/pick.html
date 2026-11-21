@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A locked call on Kult Sports</title>
+  <meta name="description" content="A football call locked before kickoff on Kult Sports: the result, the score, corners, cards and the scorer, then the points once the match is settled.">
+  <meta property="og:title" content="A locked call on Kult Sports">
+  <meta property="og:description" content="Locked before kickoff. See the picks, and the points once the match is settled.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="A locked call on Kult Sports">
+  <meta name="twitter:description" content="Locked before kickoff. See the picks, and the points once the match is settled.">
+  <meta name="theme-color" content="#0b0717">
+  <link rel="icon" type="image/svg+xml" href="/art/kult-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #0b0717; --panel: rgba(26, 18, 54, 0.85); --text: #f1edff; --muted: #b3a9da; --dim: #8b81b5; --line: rgba(255, 255, 255, 0.12); --gold: #ffc94d; --ok: #6ff0a6; --bad: #ff6b7d; --pink: #ff4fa3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--text); font: 15px/1.5 Inter, system-ui, sans-serif; background: radial-gradient(ellipse at 80% 0%, rgba(140, 60, 240, 0.28), transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(255, 79, 163, 0.14), transparent 55%), var(--bg); }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 60px; display: grid; gap: 14px; }
+    header { display: flex; align-items: center; gap: 10px; }
+    header img { width: 34px; height: 34px; }
+    header b { font: 700 13px "Chakra Petch", Inter, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+    .eyebrow { margin: 0 0 4px; font: 700 11px "Chakra Petch", Inter, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+    h1 { margin: 0; font: 700 26px/1.2 "Chakra Petch", Inter, sans-serif; }
+    .sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+    .status { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px; font: 700 11px "Chakra Petch", Inter, sans-serif; letter-spacing: 0.12em; border: 1px solid rgba(255, 201, 77, 0.45); color: var(--gold); background: rgba(255, 201, 77, 0.08); }
+    .status.SETTLED { color: var(--ok); border-color: rgba(111, 240, 166, 0.45); background: rgba(111, 240, 166, 0.08); }
+    .picks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .picks li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+    .picks span { color: var(--muted); font-size: 13px; }
+    .picks b { font: 700 15px "Chakra Petch", Inter, sans-serif; text-align: right; }
+    .picks i { font-style: normal; font: 700 11px "Chakra Petch", Inter, sans-serif; letter-spacing: 0.08em; min-width: 54px; text-align: right; }
+    .picks i.EXACT, .picks i.HIT { color: var(--ok); } .picks i.MISS { color: var(--bad); } .picks i.VOID { color: var(--dim); }
+    .total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .total b { font: 700 24px "Chakra Petch", Inter, sans-serif; color: var(--gold); }
+    .who { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13.5px; }
+    .who b { color: var(--text); }
+    .cta { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 18px; border-radius: 999px; background: var(--pink); color: #fff; font-weight: 700; text-decoration: none; }
+    .note { color: var(--dim); font-size: 12.5px; margin: 0; }
+    #share { margin-top: 2px; }
+  </style>
+  <script src="/js/kult-share.js"></script>
+</head>
+<body>
+  <main id="app"><p class="note">Loading the call…</p></main>
+  <script type="module" src="/js/pick.js"></script>
+</body>
+</html>

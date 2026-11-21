@@ -221,6 +221,8 @@ createServer(async (req, res) => {
       const q = new URLSearchParams(url.search); q.set("demo", DEMO);
       return send(res, 302, undefined, { Location: `/?${q}`, "Cache-Control": "no-store" });
     }
+    // A shared prediction: a public page that reads it by id (no sign-in).
+    if (/^\/p\/[A-Za-z0-9-]{8,64}$/.test(p)) return await serveStatic(req, res, "/pick.html");
     return await serveStatic(req, res, p);
   } catch (e) {
     if (!res.headersSent) json(res, e.status || 500, { error: "server_error", message: e.status ? e.message : "Something went wrong" });

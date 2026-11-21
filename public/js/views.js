@@ -148,7 +148,8 @@ export function renderMatchRoom(root, ctx) {
     right.push(el("div", { class: "card" },
       el("h3", {}, p.status === "LOCKED" ? (p.autoLocked ? "Auto-locked" : "Locked") : "Closed", el("small", {}, p.lockedAt ? fmtAgo(p.lockedAt) : "")),
       readonlyPicks(p, f),
-      el("p", { class: "muted small", style: "margin-top:10px" }, isFinished(f.status) ? "Scoring this match… results usually land about 2 hours after kickoff." : "Results arrive about 2 hours after kickoff.")));
+      el("p", { class: "muted small", style: "margin-top:10px" }, isFinished(f.status) ? "Scoring this match… results usually land about 2 hours after kickoff." : "Results arrive about 2 hours after kickoff."),
+      p.id ? el("button", { type: "button", class: "btn small ghost", style: "margin-top:8px", onclick: () => ctx.sharePicks(p, f) }, "Share picks ↗") : null));
   }
 
   fill(root, 

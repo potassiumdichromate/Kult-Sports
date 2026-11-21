@@ -45,6 +45,7 @@ const ctx = {
   runAnalysis: (id) => runAnalysis(id),
   savePicks: (id, draft, btn) => savePicks(id, draft, btn),
   lockPicks: (id, draft, btn) => lockPicks(id, draft, btn),
+  sharePicks: (p, f) => sharePicks(p, f),
   hire: (c, btn) => hire(c, btn),
   fire: (a, btn) => fire(a, btn),
   openAnalyst: (id) => openAnalyst(id),
@@ -490,7 +491,20 @@ async function lockPicks(id, draft, btn) {
     log(`${state.agency.ceo.name} · CEO`, `Locked: ${outcomeText(prediction.picks.outcome, f)}, ${prediction.picks.score.home}-${prediction.picks.score.away}, ${prediction.picks.corners} corners, ${prediction.picks.cards} cards${prediction.picks.scorerName ? `, ${prediction.picks.scorerName} to score` : ""}.`, "var(--gold)");
     office.screen = { mode: "picks", locked: true, title: `${short(f.homeTeam)} v ${short(f.awayTeam)}`, lines: picksLines(prediction.picks, f) };
     toast("Picks locked. Good luck!");
+    sharePicks(prediction, f);
   } catch (e) { toastError(e); busy(btn, false); }
+}
+// A locked prediction has a public page (/p/<id>) anyone can open.
+function sharePicks(p, f) {
+  if (!p?.id || p.status === "DRAFT") return;
+  const s = p.picks.score, match = `${f.homeTeam} vs ${f.awayTeam}`;
+  window.KultShare?.open({
+    url: new URL(`/p/${encodeURIComponent(p.id)}`, location.origin).href,
+    heading: "Picks locked. Share them",
+    title: match,
+    text: `My call for ${match}: ${outcomeText(p.picks.outcome, f)}, ${s.home}-${s.away}. Locked before kickoff on Kult Sports.`,
+    theme: window.KultShare.NIGHT,
+  });
 }
 const picksLines = (p, f) => [
   `${p.outcome === "DRAW" ? "DRAW" : `${short(p.outcome === "HOME" ? f.homeTeam : f.awayTeam)} WIN`} ${p.score.home}-${p.score.away}`,
