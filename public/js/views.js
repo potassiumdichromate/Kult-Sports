@@ -123,6 +123,8 @@ export function renderMatchRoom(root, ctx) {
 
   // Right: picks.
   const right = [];
+  const mindCard = mindAskCard(ctx, f, p, open);
+  if (mindCard) right.push(mindCard);
   const runBtn = (label) => el("button", { type: "button", class: "btn primary", disabled: !open || analysesUsed >= analysesAllowed || (p && p.status !== "DRAFT") || null, onclick: () => ctx.runAnalysis(f.fixtureId) }, label);
   const runsLeft = el("p", { class: "muted small", style: "margin:6px 0 0" }, `Analyses used: ${analysesUsed} of ${analysesAllowed}.`);
 
@@ -156,6 +158,43 @@ export function renderMatchRoom(root, ctx) {
     el("div", { class: "dash-head" }, el("button", { type: "button", class: "btn small ghost", onclick: () => ctx.go("matches") }, "‹ Matches"), el("span")),
     header, meta,
     el("div", { class: "room-grid" }, el("div", {}, left), el("div", {}, right)));
+}
+
+// Ask my Mind: the agency's Hello Minds agent makes this match's call.
+function mindAskCard(ctx, f, p, open) {
+  const { state } = ctx;
+  if (!state.cfg?.mindsClientId || ctx.api?.demo) return null;
+  const a = state.mindAsk && String(state.mindAsk.fixtureId) === String(f.fixtureId) ? state.mindAsk : null;
+  const link = state.mind?.mind;
+  const undecided = !p || p.status === "DRAFT";
+  if (!a && (!open || !undecided)) return null;
+  if (!a && !link?.mindId) {
+    return el("div", { class: "card mind-ask" }, el("h3", {}, "✦ Your Mind", el("small", {}, "Hello Minds")),
+      el("p", { class: "muted small" }, "Let your Hello Minds agent make this call: link it on the Agency page."),
+      el("button", { type: "button", class: "btn", onclick: () => ctx.go("agency") }, "Link your Mind"));
+  }
+  const name = (a?.mind.name || link?.name) || "Your Mind";
+  const working = a && (a.status === "ASKING" || a.status === "ANSWERED");
+  const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+  const step = (state, label, extra) => el("li", { class: state }, el("i", { "aria-hidden": "true" }), el("span", {}, label), extra || null);
+  const c = a?.call;
+  const callLine = c ? el("div", { class: "mind-call" },
+    el("b", {}, `${outcomeText(c.picks.outcome, f)} · ${c.picks.score.home}-${c.picks.score.away} · ${c.picks.corners} corners · ${c.picks.cards} cards${c.scorerName ? ` · ${c.scorerName} to score` : ""} · ${c.conviction.toLowerCase()} conviction`),
+    c.rationale ? el("q", {}, c.rationale) : null) : null;
+  const steps = a ? el("ol", { class: "mind-steps" },
+    step(a.sentAt ? "done" : a.status === "FAILED" ? "off" : "now", a.sentAt ? `Match sent to ${name} through the Minds API` : `Sending the match to ${name}…`),
+    step(c ? "done" : a.sentAt && working ? "now" : "off", c ? `${name} answered in ${secs(a.replyMs ?? 0)}` : a.sentAt && working ? `${name} is thinking… ${secs(Date.now() - a.sentAt)}` : `${name} answers`, callLine),
+    step(a.status === "LOCKED" ? "done" : a.status === "ANSWERED" ? "now" : "off", a.status === "LOCKED" ? `Locked. On ${name}'s record as ${a.mind.agentId}` : "Locked and put on its record",
+      a.status === "LOCKED" && a.prediction?.mindDecision?.record ? el("small", { class: "muted" }, a.prediction.mindDecision.record.status === "recorded" ? "Anchored on 0G before kickoff, graded after full time." : `Record: ${a.prediction.mindDecision.record.status}`) : null)) : null;
+  const canAsk = open && undecided && link?.mindId;
+  return el("div", { class: "card mind-ask" },
+    el("h3", {}, `✦ ${name}`, el("small", {}, "Hello Minds")),
+    canAsk || working ? el("div", { class: "mind-ask-row" },
+      el("button", { type: "button", class: "btn primary", disabled: working || null, onclick: (e) => ctx.askMind(f.fixtureId, e.currentTarget) }, working ? `Asking ${name}…` : `✦ Ask ${name}`),
+      el("p", { class: "muted small", style: "margin:0" }, `${name} gets this match, both squads and your desk's draft, and answers with every pick. Its call is locked at once and goes on its career record.`)) : null,
+    steps,
+    a?.error ? el("p", { class: "notice bad" }, a.error.message) : null,
+    a?.error?.code === "unreadable" && a.reply ? el("details", {}, el("summary", {}, "What it said"), el("p", { class: "muted small" }, a.reply)) : null);
 }
 
 function readonlyPicks(p, f) {

@@ -32,7 +32,9 @@ const state = {
   cfg: {}, me: null, agency: null, fixtures: null, talent: null, predictions: null, ledger: null,
   leaderboards: {}, lbKind: "weekly", matchFilter: "upcoming", room: null, view: "office", inOffice: false, analysing: false,
   // Your Mind directs: the link status, the account's Minds (when choosing), and a key shown once.
-  mind: null, mindsList: null, mindKey: null
+  mind: null, mindsList: null, mindKey: null,
+  // Ask my Mind: the latest ask (its steps show in the match room).
+  mindAsk: null
 };
 const canvas = $("office"), office = new Office(canvas);
 if (new URLSearchParams(location.search).has("debug")) window.ks = { office };
@@ -54,6 +56,7 @@ const ctx = {
   chooseMind: (id, btn) => chooseMind(id, btn),
   newMindKey: (btn) => newMindKey(btn),
   unlinkMind: (btn) => unlinkMind(btn),
+  askMind: (id, btn) => askMind(id, btn),
   loadLeaders: (k) => loadLeaders(k),
   closeSheet: (id) => show(id, false),
   signOut: () => signOutEverywhere(),
@@ -447,6 +450,8 @@ function confirmBox(title, text, yes = "Confirm") {
 async function openMatch(id) {
   state.room = { fixtureId: id, data: null, draft: null };
   setView("match");
+  // The match room offers "Ask my Mind" when the agency's Mind is known.
+  if (state.cfg.mindsClientId && !api.demo && !state.mind) loadMindStatus();
   await reloadRoom();
 }
 async function reloadRoom() {
@@ -657,7 +662,7 @@ async function loadMinds() {
 }
 
 async function loadMindStatus() {
-  try { state.mind = await api.mindStatus(); if (state.view === "agency") renderView("agency"); }
+  try { state.mind = await api.mindStatus(); if (state.view === "agency" || (state.view === "match" && state.room?.data)) renderView(state.view); }
   catch (e) { if (e.status !== 404) toastError(e); }
 }
 
@@ -706,10 +711,65 @@ async function finishMindsLink() {
     if (!token) throw new Error("Hello Minds sign-in didn't finish. Try again.");
     applyMindLink(await api.linkMind(token));
     await linkMindToAgent(token);
+    // Signed in from a match's "Ask my Mind": go back and ask.
+    const askFor = sessionStorage.getItem(ASK_RETURN);
+    sessionStorage.removeItem(ASK_RETURN);
+    if (askFor && state.mind?.mind?.mindId) {
+      await openMatch(Number(askFor));
+      await loadMindStatus();
+      return askMind(Number(askFor), null);
+    }
     setView("agency");
     loadMindStatus();
     toast(state.mind?.mind?.mindId ? `${state.mind.mind.name || "Your Mind"} now directs ${state.agency.name}.` : "Minds account linked. Choose which Mind directs.");
   } catch (e) { toastError(e); }
+}
+
+// ------------------------------------------------------------------ Ask my Mind
+// The Kult Sports API messages the player's Mind over Hello Minds (with the
+// player's own Minds token) with this match, both squads and the desk's draft,
+// then locks the Mind's answer as its call: final, and on its career record
+// as mind:<mindId>. Here: start the ask, then follow it every second.
+const ASK_RETURN = "ks.minds.askFor";
+let askTimer = null;
+async function askMind(id, btn) {
+  if (btn) busy(btn, true, "Asking…");
+  try {
+    const minds = await loadMinds();
+    // Older Minds sign-ins have no messaging scopes: sign in again, then come back and ask.
+    const token = minds.signedIn() ? await minds.accessToken() : null;
+    if (!token) { sessionStorage.setItem(ASK_RETURN, String(id)); await minds.signIn(); return; }
+    const { ask } = await api.askMind(id, token);
+    state.mindAsk = ask;
+    if (state.view === "match") renderView("match");
+    log(`${ask.mind.name || "Your Mind"} · Mind`, "Reading the match…", "var(--blue)");
+    followAsk(ask.id);
+  } catch (e) { toastError(e); if (btn) busy(btn, false); }
+}
+function followAsk(askId) {
+  clearTimeout(askTimer);
+  askTimer = setTimeout(async () => {
+    if (state.mindAsk?.id !== askId) return;
+    try { state.mindAsk = (await api.mindAsk(askId)).ask; } catch { /* keep following */ }
+    const a = state.mindAsk;
+    const name = a.mind.name || "Your Mind";
+    if (a.status === "LOCKED") {
+      if (state.room?.fixtureId && String(state.room.fixtureId) === String(a.fixtureId) && state.room.data) {
+        state.room.data.prediction = a.prediction;
+        state.room.draft = null;
+        const f = state.room.data.fixture;
+        office.screen = { mode: "picks", locked: true, title: `${short(f.homeTeam)} v ${short(f.awayTeam)}`, lines: picksLines(a.prediction.picks, f) };
+        log(`${name} · Mind`, `Locked: ${outcomeText(a.prediction.picks.outcome, f)}, ${a.prediction.picks.score.home}-${a.prediction.picks.score.away}${a.prediction.picks.scorerName ? `, ${a.prediction.picks.scorerName} to score` : ""}. ${a.call?.rationale || ""}`, "var(--gold)");
+      }
+      syncFixture(a.fixtureId, a.prediction);
+      toast(`${name} made the call. It's locked and on its record.`);
+    } else if (a.status === "FAILED") {
+      toast(a.error?.message || `${name} couldn't make the call.`, true);
+    } else {
+      followAsk(askId);
+    }
+    if (state.view === "match") renderView("match");
+  }, 1000);
 }
 
 async function chooseMind(mindId, btn) {
