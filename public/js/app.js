@@ -471,7 +471,20 @@ async function reloadRoom() {
     state.room.data = data;
     state.room.draft = null;
     if (state.view === "match") renderView("match");
+    void loadMindGrade(id, data.prediction);
   } catch (e) { toastError(e); if (e.status === 404) setView("matches"); }
+}
+// A call the Mind made: its picks graded against the result and the 0G baseline (public record).
+async function loadMindGrade(id, p) {
+  const mindId = p?.decidedBy === "mind" ? p.mindDecision?.mindId : null;
+  if (!mindId || api.demo) return;
+  try {
+    const rec = await api.mindRecord(mindId);
+    const call = rec.calls?.find((c) => String(c.fixtureId) === String(id));
+    if (!call || state.room?.fixtureId !== id) return;
+    state.room.mindGrade = { mind: rec.mind, call };
+    if (state.view === "match") renderView("match");
+  } catch { /* the record is optional here */ }
 }
 function syncFixture(id, prediction) {
   const f = state.fixtures?.find((x) => String(x.fixtureId) === String(id));

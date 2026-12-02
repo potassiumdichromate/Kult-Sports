@@ -106,6 +106,8 @@ A player can let their Hello Minds agent run the agency (Pixel Agency docs: "Min
 
 **Ask my Mind.** In a match room, a player whose agency has a Mind can press **✦ Ask {Mind}**: the game sends its Minds token once to `POST /v1/agency/mind/ask`, and Pixel Agency messages the Mind over Hello Minds with the match, both squads and the desk's draft. The Mind's answer is locked as its call and goes on its career record as `mind:<id>`; the card shows each step (sent, answered in N s with every pick and its reason, locked) by following `GET /v1/agency/mind/asks/:id`. A player who signed in before the messaging scopes existed is sent through Minds sign-in once and the ask resumes on return.
 
+**Graded against the 0G baseline.** After full time, a match the Mind decided shows **{Mind} vs the 0G baseline**: market by market, its pick, the baseline's (the most likely outcome under the 0G Compute forecast) and the result, with the tally. It reads the Mind's public record, `GET /v1/minds/:mindId/record`.
+
 **Inside Kult World** there is no second sign-in. The game asks the world (`kult:minds-token`) for the Minds token the player already has from the world's "Your Mind" card, and uses it to link or ask. When the world isn't signed in to Hello Minds, the game asks it to sign in (`kult:minds-signin`): the world goes to Hello Minds, comes back, reopens Kult Sports with `?minds=1`, and the game carries on with the link or the ask.
 
 ## Polymarket

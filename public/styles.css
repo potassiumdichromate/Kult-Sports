@@ -1109,3 +1109,21 @@ h2.display { letter-spacing: 0.1em; }
 .card.mind-ask details { margin-top: 8px; }
 @keyframes mind-pulse { 50% { background: rgba(79, 216, 255, 0.5); } }
 @media (prefers-reduced-motion: reduce) { .mind-steps li.now > i { animation: none; background: rgba(79, 216, 255, 0.5); } }
+
+/* The Mind's call against the 0G baseline (match room) */
+.card.mind-grade { border-color: rgba(79, 216, 255, 0.4); background: linear-gradient(180deg, rgba(79, 216, 255, 0.08), var(--panel)); }
+.mg-grid { display: grid; grid-template-columns: minmax(80px, 0.8fr) repeat(3, minmax(0, 1fr)); border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); font-size: 13px; }
+.mg-grid > * { padding: 7px 10px; border-bottom: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+.mg-grid > :nth-last-child(-n + 4) { border-bottom: 0; }
+.mg-grid > b { font: 700 11px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--well); }
+.mg-grid > b:nth-child(2) { color: var(--blue); }
+.mg-grid .m { color: var(--muted); font: 700 12px var(--display); }
+.mg-grid .hit { background: rgba(111, 240, 166, 0.1); }
+.mg-grid .miss { color: var(--muted); }
+.mg-grid i { font-style: normal; font-weight: 700; }
+.mg-grid i.ok { color: #6ff0a6; }
+.mg-grid i.no { color: var(--red); }
+.mg-grid i.na { color: var(--muted); }
+.mg-tally { display: flex; gap: 14px; align-items: baseline; margin-top: 10px; font: 700 16px var(--display); color: var(--gold); }
+.mg-tally .muted { font-size: 14px; }
+@media (max-width: 620px) { .mg-grid { font-size: 12px; } }

@@ -125,6 +125,7 @@ export function renderMatchRoom(root, ctx) {
   const right = [];
   const mindCard = mindAskCard(ctx, f, p, open);
   if (mindCard) right.push(mindCard);
+  const gradeCard = mindGradeCard(room.mindGrade, f);
   const runBtn = (label) => el("button", { type: "button", class: "btn primary", disabled: !open || analysesUsed >= analysesAllowed || (p && p.status !== "DRAFT") || null, onclick: () => ctx.runAnalysis(f.fixtureId) }, label);
   const runsLeft = el("p", { class: "muted small", style: "margin:6px 0 0" }, `Analyses used: ${analysesUsed} of ${analysesAllowed}.`);
 
@@ -154,10 +155,40 @@ export function renderMatchRoom(root, ctx) {
       p.id ? el("button", { type: "button", class: "btn small ghost", style: "margin-top:8px", onclick: () => ctx.sharePicks(p, f) }, "Share picks ↗") : null));
   }
 
+  if (gradeCard) right.splice(mindCard ? 1 : 0, 0, gradeCard);
+
   fill(root, 
     el("div", { class: "dash-head" }, el("button", { type: "button", class: "btn small ghost", onclick: () => ctx.go("matches") }, "‹ Matches"), el("span")),
     header, meta,
     el("div", { class: "room-grid" }, el("div", {}, left), el("div", {}, right)));
+}
+
+// The Mind's call against the 0G baseline: market by market, its pick, the
+// baseline's (the most likely value under the 0G Compute forecast) and what
+// happened. Read from the Mind's public record on Pixel Agency.
+const GRADE_LABEL = { result: "Result", score: "Exact score", totalCorners: "Corners", totalCards: "Cards", scorer: "Scorer" };
+function mindGradeCard(g, f) {
+  if (!g?.call?.grades?.length) return null;
+  const { call: c, mind } = g;
+  const name = mind.name || "Your Mind";
+  const side = (v) => (v === "HOME" ? f.homeTeam : v === "AWAY" ? f.awayTeam : v === "DRAW" ? "Draw" : v);
+  const mark = (v) => el("i", { class: v === true ? "ok" : v === false ? "no" : "na" }, v === true ? "✓" : v === false ? "✕" : "·");
+  const cls = (v) => (v === true ? "hit" : v === false ? "miss" : "");
+  const graded = c.tally?.graded > 0;
+  return el("div", { class: "card mind-grade" },
+    el("h3", {}, `✦ ${name} vs the 0G baseline`, el("small", {}, graded ? "Graded" : "Graded at full time")),
+    el("div", { class: "mg-grid" },
+      el("b", {}, "Market"), el("b", {}, name), el("b", {}, "0G baseline"), el("b", {}, "Result"),
+      c.grades.flatMap((x) => [
+        el("span", { class: "m" }, GRADE_LABEL[x.market] || x.market),
+        el("span", { class: cls(x.mindHit) }, mark(x.mindHit), " ", side(x.mind)),
+        el("span", { class: cls(x.baselineHit) }, mark(x.baselineHit), " ", x.baseline ? side(x.baseline) : "—"),
+        el("span", {}, x.actual ? side(x.actual) : "after full time")
+      ])),
+    graded ? el("div", { class: "mg-tally" }, el("span", {}, `${name} ${c.tally.mind}/${c.tally.graded}`), el("span", { class: "muted" }, `0G baseline ${c.tally.baseline}/${c.tally.graded}`)) : null,
+    el("p", { class: "muted small", style: "margin:8px 0 0" },
+      c.record?.status === "recorded" ? `On ${name}'s record as ${mind.agentId}: anchored on 0G before kickoff.` : `On ${name}'s record as ${mind.agentId}.`,
+      c.baselineSource ? ` Baseline: the most likely outcome under the ${c.baselineSource}.` : ""));
 }
 
 // Ask my Mind: the agency's Hello Minds agent makes this match's call.

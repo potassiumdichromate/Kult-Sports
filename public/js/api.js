@@ -114,6 +114,8 @@ export function createApi({ onUnauthorized, apiUrl } = {}) {
     // Ask my Mind: the API messages the Mind (with the player's Minds token) and locks its answer.
     askMind: (fixtureId, accessToken) => request("POST", "/agency/mind/ask", { fixtureId: Number(fixtureId), accessToken }),
     mindAsk: (askId) => request("GET", `/agency/mind/asks/${encodeURIComponent(askId)}`),
+    // A Mind's public record: its calls graded against the result and the 0G baseline.
+    mindRecord: (mindId) => request("GET", `/minds/${encodeURIComponent(mindId)}/record`, undefined, { auth: false }),
 
     leaderboard: (kind, params) => request("GET", `/leaderboards/${kind === "weekly" ? "weekly" : "all-time"}${q(params)}`)
   };
