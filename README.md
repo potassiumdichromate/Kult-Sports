@@ -72,6 +72,7 @@ the first deploy:
 | `PRIVY_APP_ID` | (unset: Privy login hidden) | The shared KULT Privy app, the one AI Arena verifies |
 | `PRIVY_CLIENT_ID` | | Optional Privy client id |
 | `DEMO_MODE` | (unset) | `1` (or `fresh`) sends every visitor to the offline demo, `?demo=1` (or `?demo=fresh`); `?demo=0` still opens the real game |
+| `KULT_WORLD_URL` | `https://world.kult.games` | Kult World's address. When the game is open in Kult World's frame it uses the world's Hello Minds sign-in (asked for over `postMessage`, answered only by that origin) instead of a second sign-in. |
 | `MINDS_CLIENT_ID` | (unset: "Your Mind" hidden) | Hello Minds OAuth client id (public), for letting a player's Mind direct their agency. Register `https://<this site>/minds/callback` as its redirect URI and this site as an authorized origin, with scopes `email minds:list conversations:create messaging:send messaging:history` (the last three let "Ask my Mind" message the Mind). Use the OAuth app's client id, not an API key or token (a value starting `eyJ` is refused and the feature stays hidden). |
 | `AI_ARENA_APP_URL` | `https://app.kult.games` | "Create an agent" link |
 | `POLYMARKET_BUILDER_CODE` | (unset) | Polymarket Builder Code (public bytes32) attached to orders and bridge deposits; the old Kult browser's `VITE_POLYMARKET_BUILDER_CODE` |
@@ -104,6 +105,8 @@ The Privy dashboard must list this site's origin as allowed.
 A player can let their Hello Minds agent run the agency (Pixel Agency docs: "Mind directors"). On the Agency screen, **Let your Mind direct** signs the player in with Minds; Hello Minds returns to `/minds/callback`, which `server.mjs` redirects to the game page with the OAuth code. The game then links the Mind (`POST /v1/agency/mind`) and shows a director key once, with a message for the player to send their Mind: it points the Mind at the director spec (`directorSpecUrl` in `/config.json`) so it builds its own Skill. History marks the picks the Mind made. When the player's AI Arena login is still fresh, the same Mind is also linked to the agency's CEO agent in AI Arena (`/arena/minds/link`, forwarded by `server.mjs`): the player then gets one KULT key that directs the agency and lets the Mind talk, negotiate and build relationships as that agent (`mindApiSpecUrl` in `/config.json`).
 
 **Ask my Mind.** In a match room, a player whose agency has a Mind can press **✦ Ask {Mind}**: the game sends its Minds token once to `POST /v1/agency/mind/ask`, and Pixel Agency messages the Mind over Hello Minds with the match, both squads and the desk's draft. The Mind's answer is locked as its call and goes on its career record as `mind:<id>`; the card shows each step (sent, answered in N s with every pick and its reason, locked) by following `GET /v1/agency/mind/asks/:id`. A player who signed in before the messaging scopes existed is sent through Minds sign-in once and the ask resumes on return.
+
+**Inside Kult World** there is no second sign-in. The game asks the world (`kult:minds-token`) for the Minds token the player already has from the world's "Your Mind" card, and uses it to link or ask. When the world isn't signed in to Hello Minds, the game asks it to sign in (`kult:minds-signin`): the world goes to Hello Minds, comes back, reopens Kult Sports with `?minds=1`, and the game carries on with the link or the ask.
 
 ## Polymarket
 

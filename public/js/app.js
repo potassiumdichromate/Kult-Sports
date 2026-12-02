@@ -25,6 +25,13 @@ if (handoff) {
 // then clean the address bar.
 const mindsCallback = params.has("mindsCallback") ? `?${params}` : null;
 if (mindsCallback) history.replaceState(null, "", `${location.pathname}${location.hash}`);
+// Reopened by Kult World after a Hello Minds sign-in made for this game:
+// carry on with what the player was doing (linking their Mind, or an ask).
+const worldMindsBack = params.get("minds") === "1";
+if (worldMindsBack) {
+  params.delete("minds");
+  history.replaceState(null, "", `${location.pathname}${params.toString() ? `?${params}` : ""}${location.hash}`);
+}
 
 // The API client needs config.json (its address), so it's created in boot().
 let api = demoMode ? createDemoApi({ fresh: demoMode === "fresh" }) : null;
@@ -380,8 +387,9 @@ async function enterOffice(agency, fresh = false) {
   setTimeout(() => say("ceo", fresh ? "Welcome to the agency! Let's hire a desk." : agency.staff.length ? "Morning, team. Who's playing today?" : "Empty desks… let's find some analysts."), 700);
   try { applyFixtures((await api.fixtures()).fixtures); } catch (e) { if (e.status !== 401) { state.fixtures = []; V.renderConsole($("console"), ctx); toastError(e); } }
   if (mindsCallback) finishMindsLink();
+  else if (worldMindsBack) resumeWorldMinds();
   // A player who founded the agency mid-tour carries on with it; anyone else new gets it here.
-  if (!tour.running && !mindsCallback) setTimeout(() => { if (state.inOffice && state.view === "office") tour.offer("o-hello", forceTour); }, 1500);
+  if (!tour.running && !mindsCallback && !worldMindsBack) setTimeout(() => { if (state.inOffice && state.view === "office") tour.offer("o-hello", forceTour); }, 1500);
   clearInterval(pollTimer);
   pollTimer = setInterval(() => { if (document.visibilityState === "visible" && state.inOffice && !state.analysing) refreshAll(); }, 90_000);
 }
@@ -661,6 +669,43 @@ async function loadMinds() {
   return mindsApi;
 }
 
+// Inside Kult World the player is already signed in to Hello Minds there (the
+// world's Mind card), so the game asks the world for a fresh access token
+// rather than sending the player through a second sign-in. Messages go only to
+// the configured Kult World origin and only its answers, from the parent
+// frame, are read. Outside Kult World, or when the world doesn't answer, the
+// game's own Minds sign-in is used as before.
+let bridgeSeq = 0;
+function worldOrigin() {
+  if (window.parent === window || !state.cfg.kultWorldUrl) return null;
+  try { return new URL(state.cfg.kultWorldUrl).origin; } catch { return null; }
+}
+function fromWorld(type, ms = 4000) {
+  const origin = worldOrigin();
+  if (!origin) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const id = `ks-${Date.now()}-${++bridgeSeq}`;
+    const done = (v) => { clearTimeout(timer); removeEventListener("message", onMessage); resolve(v); };
+    const onMessage = (e) => { if (e.source === window.parent && e.origin === origin && e.data?.id === id) done(e.data); };
+    const timer = setTimeout(() => done(null), ms);
+    addEventListener("message", onMessage);
+    window.parent.postMessage({ type, id }, origin);
+  });
+}
+/** A Minds access token with the messaging scopes, or null when the player isn't signed in to Hello Minds. */
+async function mindsToken() {
+  const w = await fromWorld("kult:minds-token");
+  if (w?.ok) return w.token || null;
+  const minds = await loadMinds();
+  return minds.signedIn() ? await minds.accessToken() : null;
+}
+/** Sends the player to the Hello Minds sign-in: Kult World's (it reopens this game after), else this game's. */
+async function mindsSignIn() {
+  const w = await fromWorld("kult:minds-signin");
+  if (w?.ok) return; // Kult World leaves for Hello Minds now
+  await (await loadMinds()).signIn();
+}
+
 async function loadMindStatus() {
   try { state.mind = await api.mindStatus(); if (state.view === "agency" || (state.view === "match" && state.room?.data)) renderView(state.view); }
   catch (e) { if (e.status !== 404) toastError(e); }
@@ -698,9 +743,14 @@ async function linkMindToAgent(accessToken) {
 }
 
 async function connectMind(btn) {
-  busy(btn, true, "Opening Hello Minds…");
-  try { await (await loadMinds()).signIn(); } // leaves the page
-  catch (e) { toastError(e); busy(btn, false); }
+  busy(btn, true, "Connecting…");
+  try {
+    // Already signed in to Hello Minds (in Kult World, or earlier here): link at once.
+    const token = await mindsToken();
+    if (token) { await linkWithToken(token); return; }
+    busy(btn, true, "Opening Hello Minds…");
+    await mindsSignIn(); // leaves the page
+  } catch (e) { toastError(e); busy(btn, false); }
 }
 
 async function finishMindsLink() {
@@ -709,20 +759,39 @@ async function finishMindsLink() {
     await minds.handleRedirect(mindsCallback);
     const token = await minds.accessToken();
     if (!token) throw new Error("Hello Minds sign-in didn't finish. Try again.");
-    applyMindLink(await api.linkMind(token));
-    await linkMindToAgent(token);
-    // Signed in from a match's "Ask my Mind": go back and ask.
+    await linkWithToken(token);
+  } catch (e) { toastError(e); }
+}
+
+// Back in the game after signing in to Hello Minds in Kult World.
+async function resumeWorldMinds() {
+  try {
+    const token = await mindsToken();
+    if (!token) { sessionStorage.removeItem(ASK_RETURN); return; }
+    await loadMindStatus();
+    if (!state.mind?.mind?.mindId) return linkWithToken(token);
     const askFor = sessionStorage.getItem(ASK_RETURN);
     sessionStorage.removeItem(ASK_RETURN);
-    if (askFor && state.mind?.mind?.mindId) {
-      await openMatch(Number(askFor));
-      await loadMindStatus();
-      return askMind(Number(askFor), null);
-    }
-    setView("agency");
-    loadMindStatus();
-    toast(state.mind?.mind?.mindId ? `${state.mind.mind.name || "Your Mind"} now directs ${state.agency.name}.` : "Minds account linked. Choose which Mind directs.");
+    if (askFor) { await openMatch(Number(askFor)); return askMind(Number(askFor), null); }
   } catch (e) { toastError(e); }
+}
+
+// Links the account's Mind to the agency (and to its CEO agent in AI Arena),
+// then goes back to the ask that needed it, if any.
+async function linkWithToken(token) {
+  applyMindLink(await api.linkMind(token));
+  await linkMindToAgent(token);
+  // Signed in from a match's "Ask my Mind": go back and ask.
+  const askFor = sessionStorage.getItem(ASK_RETURN);
+  sessionStorage.removeItem(ASK_RETURN);
+  if (askFor && state.mind?.mind?.mindId) {
+    await openMatch(Number(askFor));
+    await loadMindStatus();
+    return askMind(Number(askFor), null);
+  }
+  setView("agency");
+  loadMindStatus();
+  toast(state.mind?.mind?.mindId ? `${state.mind.mind.name || "Your Mind"} now directs ${state.agency.name}.` : "Minds account linked. Choose which Mind directs.");
 }
 
 // ------------------------------------------------------------------ Ask my Mind
@@ -735,10 +804,10 @@ let askTimer = null;
 async function askMind(id, btn) {
   if (btn) busy(btn, true, "Asking…");
   try {
-    const minds = await loadMinds();
-    // Older Minds sign-ins have no messaging scopes: sign in again, then come back and ask.
-    const token = minds.signedIn() ? await minds.accessToken() : null;
-    if (!token) { sessionStorage.setItem(ASK_RETURN, String(id)); await minds.signIn(); return; }
+    // Not signed in to Hello Minds, or an older sign-in without the messaging
+    // scopes: sign in (in Kult World when the game is open there), then come back and ask.
+    const token = await mindsToken();
+    if (!token) { sessionStorage.setItem(ASK_RETURN, String(id)); await mindsSignIn(); return; }
     const { ask } = await api.askMind(id, token);
     state.mindAsk = ask;
     if (state.view === "match") renderView("match");
@@ -775,7 +844,7 @@ function followAsk(askId) {
 async function chooseMind(mindId, btn) {
   busy(btn, true, "…");
   try {
-    const token = await (await loadMinds()).accessToken();
+    const token = await mindsToken();
     if (!token) throw new Error("Your Hello Minds sign-in expired. Link your Mind again.");
     applyMindLink(await api.linkMind(token, mindId));
     await linkMindToAgent(token);

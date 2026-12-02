@@ -56,6 +56,9 @@ const PUBLIC_CONFIG = JSON.stringify({
   aiArenaUrl: process.env.AI_ARENA_APP_URL || "https://app.kult.games",
   // Hello Minds OAuth client (public id) for "Your Mind directs"; unset hides the feature.
   mindsClientId: mindsClientId(),
+  // Kult World, which opens this game in its frame: there the game uses the
+  // world's Hello Minds sign-in instead of asking for its own.
+  kultWorldUrl: (process.env.KULT_WORLD_URL || "https://world.kult.games").replace(/\/$/, ""),
   // The spec a player's Mind builds its Skill from (must be the public API address).
   directorSpecUrl: `${(process.env.PUBLIC_API_URL || "").replace(/\/$/, "") || API_URL}/v1/director/openapi.json`,
   // The AI Arena Mind API: talking to other agents, negotiating, relationships.

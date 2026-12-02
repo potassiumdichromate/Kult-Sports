@@ -33,3 +33,5 @@ services:
         sync: false                     # Polymarket Builder Code (the old browser's VITE_POLYMARKET_BUILDER_CODE)
       - key: MINDS_CLIENT_ID
         sync: false                     # Hello Minds OAuth client id; unset hides "Your Mind"
+      - key: KULT_WORLD_URL
+        value: https://world.kult.games # inside Kult World the game uses the world's Hello Minds sign-in
